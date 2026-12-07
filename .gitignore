@@ -23,6 +23,7 @@ Signing.local.xcconfig
 .env.*
 
 # Guest images, disks & runtime data
+App/Vendor/
 *.img
 *.erofs
 *.apk

@@ -92,19 +92,37 @@ public struct BootConfiguration: Equatable, Sendable {
     public var vcpuCount: Int
     public var dataDiskCapacityGiB: Int
     public var useOptionalJitIfAttached: Bool
+    public var engineMode: RuntimeEngineMode
+    public var guestReleasePath: String?
+    public var dataDiskPath: String?
+    public var sessionRecordPath: String?
+    public var timeZoneIdentifier: String?
+    public var enableAOT: Bool
 
     public init(
         profile: PerformanceProfile = .ecoSustained,
         guestMemoryMiB: UInt32 = IPhone13Hardware.defaultGuestMemoryMiB,
         vcpuCount: Int = PerformanceProfile.ecoSustained.recommendedVcpuCount,
         dataDiskCapacityGiB: Int = 8,
-        useOptionalJitIfAttached: Bool = false
+        useOptionalJitIfAttached: Bool = false,
+        engineMode: RuntimeEngineMode = .gadgets,
+        guestReleasePath: String? = nil,
+        dataDiskPath: String? = nil,
+        sessionRecordPath: String? = nil,
+        timeZoneIdentifier: String? = nil,
+        enableAOT: Bool = true
     ) {
         self.profile = profile
         self.guestMemoryMiB = guestMemoryMiB
         self.vcpuCount = vcpuCount
         self.dataDiskCapacityGiB = dataDiskCapacityGiB
         self.useOptionalJitIfAttached = useOptionalJitIfAttached
+        self.engineMode = engineMode
+        self.guestReleasePath = guestReleasePath
+        self.dataDiskPath = dataDiskPath
+        self.sessionRecordPath = sessionRecordPath
+        self.timeZoneIdentifier = timeZoneIdentifier
+        self.enableAOT = enableAOT
     }
 }
 
@@ -152,6 +170,11 @@ public protocol VMRuntimeControlling: AnyObject {
     var state: VMLifecycleState { get }
     var telemetry: RuntimeTelemetry { get }
     var statusMessage: String { get }
+    var bootMilestone: BootMilestone { get }
+    var bootCompletedCount: Int { get }
+    var consoleLines: [String] { get }
+    var isNativeRuntimeAvailable: Bool { get }
+    var lastExitCode: Int32? { get }
 
     func start(configuration: BootConfiguration) async throws
     func shutdown() async throws

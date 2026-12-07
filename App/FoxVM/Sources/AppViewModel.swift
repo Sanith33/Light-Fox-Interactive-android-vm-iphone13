@@ -2,10 +2,11 @@
 
 import FoxCore
 import Foundation
+import MetalKit
 import Observation
 
-/// Coordinates UI actions with the injected `VMRuntimeControlling` implementation
-/// and refreshes host hardware diagnostics.
+/// Coordinates UI actions, guest image staging, and the active `VMRuntimeControlling`
+/// implementation (`KernariumVMRuntime` on device builds, `MockVMRuntime` in Simulation).
 @MainActor
 @Observable
 final class AppViewModel {
@@ -13,7 +14,7 @@ final class AppViewModel {
         didSet {
             configuration.profile = selectedProfile
             configuration.vcpuCount = selectedProfile.recommendedVcpuCount
-            configuration.guestMemoryMiB = selectedProfile.recommendedGuestMemoryMiB
+            configuration.guestMemoryMiB = recommendedMemoryForCurrentHost()
             runtime.updateThermalLimit(enabled: selectedProfile.thermalFrameLimitEnabled)
         }
     }
@@ -24,18 +25,43 @@ final class AppViewModel {
     private(set) var isBusy = false
 
     let runtime: VMRuntimeControlling
+    let releaseManager: GuestReleaseManager
 
     init(
-        runtime: VMRuntimeControlling = MockVMRuntime(),
-        hostReport: HostCapabilitiesReport? = nil
+        runtime: VMRuntimeControlling? = nil,
+        hostReport: HostCapabilitiesReport? = nil,
+        releaseManager: GuestReleaseManager? = nil
     ) {
-        self.runtime = runtime
-        self.hostReport = hostReport ?? HostDiagnosticsReader.capture()
+        let resolvedHost = hostReport ?? HostDiagnosticsReader.capture()
+        let resolvedRuntime: VMRuntimeControlling = if let runtime {
+            runtime
+        } else if FoxRuntimeBridge.isNativeFrameworkBundled() {
+            KernariumVMRuntime()
+        } else {
+            MockVMRuntime()
+        }
+
+        self.runtime = resolvedRuntime
+        self.hostReport = resolvedHost
+        self.releaseManager = releaseManager ?? GuestReleaseManager()
+
+        if resolvedHost.jetsamLimitMiB > 0, resolvedHost.jetsamLimitMiB < 2400 {
+            self.configuration.guestMemoryMiB = IPhone13Hardware.recommendedGuestMemoryMiB(
+                forJetsamLimitMiB: resolvedHost.jetsamLimitMiB,
+                vcpuCount: self.configuration.vcpuCount
+            )
+        }
     }
 
     var state: VMLifecycleState { runtime.state }
     var telemetry: RuntimeTelemetry { runtime.telemetry }
     var statusMessage: String { runtime.statusMessage }
+    var bootMilestone: BootMilestone { runtime.bootMilestone }
+    var bootCompletedCount: Int { runtime.bootCompletedCount }
+    var consoleLines: [String] { runtime.consoleLines }
+    var isNativeRuntimeAvailable: Bool { runtime.isNativeRuntimeAvailable }
+    var lastExitCode: Int32? { runtime.lastExitCode }
+    var metalView: MTKView? { (runtime as? KernariumVMRuntime)?.metalView }
 
     var activeMemoryPlan: MemoryBudgetPlan {
         let limitMiB = hostReport.jetsamLimitMiB > 0
@@ -54,11 +80,23 @@ final class AppViewModel {
 
     func startVM() async {
         guard !isBusy, !state.isActive else { return }
+        if runtime.isNativeRuntimeAvailable, !releaseManager.state.isReady {
+            lastError = "LineageOS 24 system image is not installed. Open Storage & Apps to download or import it."
+            return
+        }
+
         isBusy = true
         lastError = nil
         defer { isBusy = false }
+
+        var bootConfig = configuration
+        bootConfig.guestReleasePath = releaseManager.releaseDirectoryURL.path
+        bootConfig.dataDiskPath = releaseManager.dataDiskURL.path
+        bootConfig.sessionRecordPath = releaseManager.sessionRecordURL.path
+        bootConfig.timeZoneIdentifier = TimeZone.current.identifier
+
         do {
-            try await runtime.start(configuration: configuration)
+            try await runtime.start(configuration: bootConfig)
         } catch {
             lastError = error.localizedDescription
         }
@@ -71,6 +109,7 @@ final class AppViewModel {
         defer { isBusy = false }
         do {
             try await runtime.shutdown()
+            releaseManager.refreshState()
         } catch {
             lastError = error.localizedDescription
         }
@@ -95,5 +134,17 @@ final class AppViewModel {
     func handleSceneForegrounded() async {
         await runtime.resumeFromBackground()
         refreshHostDiagnostics()
+        releaseManager.refreshState()
+    }
+
+    private func recommendedMemoryForCurrentHost() -> UInt32 {
+        let limit = hostReport.jetsamLimitMiB
+        if limit > 0, limit < 2400 {
+            return IPhone13Hardware.recommendedGuestMemoryMiB(
+                forJetsamLimitMiB: limit,
+                vcpuCount: configuration.vcpuCount
+            )
+        }
+        return selectedProfile.recommendedGuestMemoryMiB
     }
 }

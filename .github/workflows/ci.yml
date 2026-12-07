@@ -66,6 +66,15 @@ jobs:
             exit 1
           fi
 
+      - name: Cache Kernarium Device Runtime Frameworks
+        uses: actions/cache@v4
+        with:
+          path: App/Vendor/DeviceFrameworks
+          key: kernarium-andarium-1.2-device-frameworks-v1
+
+      - name: Fetch Kernarium Device Runtime Frameworks
+        run: python3 scripts/fetch-kernarium-frameworks.py
+
       - name: Archive Unsigned Release Build
         run: |
           xcodebuild archive \
@@ -81,6 +90,7 @@ jobs:
 
       - name: Package Unsigned IPA (AltStore / SideStore)
         run: |
+          test -f "$PWD/build/FoxVM.xcarchive/Products/Applications/FoxVM.app/Frameworks/KRuntime_Android_6_18_4K.framework/KRuntime_Android_6_18_4K"
           mkdir -p "$PWD/build/Payload"
           cp -R "$PWD/build/FoxVM.xcarchive/Products/Applications/FoxVM.app" "$PWD/build/Payload/"
           (cd "$PWD/build" && zip -qry FoxVM-unsigned.ipa Payload)

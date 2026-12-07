@@ -2,13 +2,19 @@
 
 import Foundation
 
-/// Deterministic mock runtime used in Milestone 0 for UI validation and unit tests
-/// prior to embedding `KRuntime_Android_6_18_4K.xcframework` in Milestone 1.
+/// Deterministic mock runtime used in iOS Simulator tests and when no native
+/// `KRuntime_Android_6_18_4K.framework` is embedded.
 @MainActor
 public final class MockVMRuntime: VMRuntimeControlling {
     public private(set) var state: VMLifecycleState = .stopped
     public private(set) var telemetry = RuntimeTelemetry()
-    public private(set) var statusMessage = "Ready (M0 Simulation — Runtime linked in M1)"
+    public private(set) var statusMessage = "Ready (Simulation Mode)"
+    public private(set) var bootMilestone: BootMilestone = .starting
+    public private(set) var bootCompletedCount = 0
+    public private(set) var consoleLines: [String] = []
+    public let isNativeRuntimeAvailable = false
+    public private(set) var lastExitCode: Int32?
+
     public private(set) var lastConfiguration: BootConfiguration?
     public private(set) var thermalLimitEnabled = true
 
@@ -21,11 +27,17 @@ public final class MockVMRuntime: VMRuntimeControlling {
     public func start(configuration: BootConfiguration) async throws {
         guard !state.isActive else { return }
         lastConfiguration = configuration
+        lastExitCode = nil
         state = .booting
+        bootMilestone = .starting
+        consoleLines = ["[mock] Booting UML 6.18 simulation..."]
         statusMessage = "Initializing UML 6.18 mock lifecycle..."
         if stepDelayNanoseconds > 0 {
             try await Task.sleep(nanoseconds: stepDelayNanoseconds)
         }
+        bootMilestone = .ready
+        bootCompletedCount += 1
+        consoleLines.append("[mock] init: processing action (sys.boot_completed=1)")
         let budget = MemoryBudgetCalculator.plan(
             processLimitMiB: IPhone13Hardware.nominalJetsamLimitMiB,
             guestMemoryMiB: configuration.guestMemoryMiB,
@@ -52,7 +64,10 @@ public final class MockVMRuntime: VMRuntimeControlling {
             try await Task.sleep(nanoseconds: stepDelayNanoseconds)
         }
         state = .stopped
+        bootMilestone = .starting
+        lastExitCode = 0
         telemetry = RuntimeTelemetry()
+        consoleLines.append("[mock] reboot: Power down")
         statusMessage = "Stopped cleanly"
     }
 

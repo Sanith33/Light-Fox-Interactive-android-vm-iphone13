@@ -28,15 +28,27 @@ targets:
     platform: iOS
     sources:
       - path: FoxVM/Sources
+      - path: FoxVM/Bridge
+        excludes:
+          - "*.h"
     dependencies:
       - package: FoxCore
+      - sdk: libz.tbd
     settings:
       base:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: FoxVM/Config/Info.plist
         CODE_SIGN_ENTITLEMENTS: FoxVM/Config/FoxVM.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: FoxVM/Config/FoxVM-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         ENABLE_BITCODE: NO
         SWIFT_STRICT_CONCURRENCY: complete
+    postBuildScripts:
+      - name: Embed Kernarium Device Runtime Frameworks
+        script: |
+          sh "${SRCROOT}/../scripts/embed-device-frameworks.sh"
+        basedOnDependencyAnalysis: false
 
   FoxVMTests:
     type: bundle.unit-test

@@ -16,8 +16,28 @@ public enum IPhone13Hardware {
     /// derived from Kernarium's os_memory_limit observations.
     public static let nominalJetsamLimitMiB: UInt64 = 2867
 
-    /// Recommended safe guest RAM ceiling (1.5 GiB) leaving adequate GPU budget.
+    /// Recommended safe guest RAM ceiling (1.5 GiB) leaving adequate GPU budget
+    /// when `increased-memory-limit` is active (~2,867 MiB Jetsam ceiling).
     public static let defaultGuestMemoryMiB: UInt32 = 1536
+
+    /// Selectable guest RAM presets (in MiB), from free-sideloaded safe sizes up to 1.5 GiB.
+    public static let guestMemoryPresetsMiB: [UInt32] = [1024, 1152, 1280, 1536]
+
+    /// Picks the largest preset that avoids GPU floor starvation under the measured Jetsam limit.
+    public static func recommendedGuestMemoryMiB(forJetsamLimitMiB limitMiB: UInt64, vcpuCount: Int) -> UInt32 {
+        let candidates = guestMemoryPresetsMiB.reversed()
+        for preset in candidates {
+            let plan = MemoryBudgetCalculator.plan(
+                processLimitMiB: limitMiB,
+                guestMemoryMiB: preset,
+                vcpuCount: vcpuCount
+            )
+            if !plan.shortOfFloor {
+                return preset
+            }
+        }
+        return guestMemoryPresetsMiB[0]
+    }
 }
 
 /// Configurable performance profiles tuned for the iPhone 13 thermal and RAM envelope.

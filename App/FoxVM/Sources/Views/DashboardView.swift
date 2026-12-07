@@ -3,25 +3,63 @@
 import FoxCore
 import SwiftUI
 
-/// Primary control dashboard for starting, stopping, restarting, and tuning
-/// the iPhone 13 Android virtual machine.
+/// Primary control dashboard for starting, stopping, restarting, tuning, and
+/// observing the iPhone 13 Android virtual machine.
 struct DashboardView: View {
     @Bindable var viewModel: AppViewModel
+    @State private var showFullScreenDisplay = false
+    @State private var showConsole = true
 
     var body: some View {
         NavigationStack {
             List {
                 statusSection
+                if let metalView = viewModel.metalView, viewModel.state.isActive {
+                    displaySection(metalView: metalView)
+                }
                 controlsSection
+                bootMilestonesSection
                 profileSection
                 budgetSection
+                consoleSection
             }
             .navigationTitle("Light Fox VM")
+            .fullScreenCover(isPresented: $showFullScreenDisplay) {
+                if let metalView = viewModel.metalView {
+                    ZStack(alignment: .topTrailing) {
+                        GuestMetalSurfaceView(metalView: metalView)
+                            .ignoresSafeArea()
+                        HStack(spacing: 8) {
+                            Text(viewModel.state.label)
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(.ultraThinMaterial, in: Capsule())
+                            Button {
+                                showFullScreenDisplay = false
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.title2)
+                                    .symbolRenderingMode(.hierarchical)
+                            }
+                        }
+                        .padding()
+                    }
+                }
+            }
         }
     }
 
     private var statusSection: some View {
         Section("Android Guest") {
+            LabeledContent(
+                "Runtime",
+                value: viewModel.isNativeRuntimeAvailable ? "Kernarium 6.18 (Native)" : "M0 Simulation"
+            )
+            LabeledContent(
+                "System Image",
+                value: viewModel.releaseManager.state.isReady ? "LineageOS 24 Ready" : "Not Installed"
+            )
             LabeledContent("Status", value: viewModel.state.label)
             Text(viewModel.statusMessage)
                 .font(.footnote)
@@ -31,7 +69,7 @@ struct DashboardView: View {
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
-            if viewModel.state == .running {
+            if viewModel.state == .running || viewModel.state == .booting {
                 LabeledContent("CPU Load", value: "\(viewModel.telemetry.cpuPercent)%")
                 LabeledContent(
                     "Guest RAM",
@@ -42,6 +80,22 @@ struct DashboardView: View {
                     value: "\(viewModel.telemetry.gpuMemoryUsedMiB) / \(viewModel.telemetry.gpuMemoryBudgetMiB) MiB"
                 )
                 LabeledContent("Frame Rate", value: "\(viewModel.telemetry.framesPerSecond) fps")
+            }
+        }
+    }
+
+    private func displaySection(metalView: some Any) -> some View {
+        Section("Guest Display (Metal)") {
+            if let view = viewModel.metalView {
+                GuestMetalSurfaceView(metalView: view)
+                    .frame(height: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                Button {
+                    showFullScreenDisplay = true
+                } label: {
+                    Label("Expand Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
             }
         }
     }
@@ -77,6 +131,21 @@ struct DashboardView: View {
         }
     }
 
+    private var bootMilestonesSection: some View {
+        Section("Boot Milestones (M1)") {
+            ForEach(BootMilestone.allCases, id: \.rawValue) { milestone in
+                let reached = viewModel.state.isActive && viewModel.bootMilestone >= milestone
+                HStack {
+                    Image(systemName: reached ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(reached ? .green : .secondary)
+                    Text(milestone.label)
+                    Spacer()
+                }
+            }
+            LabeledContent("Completed Boots", value: "\(viewModel.bootCompletedCount)")
+        }
+    }
+
     private var profileSection: some View {
         Section {
             Picker("Profile", selection: $viewModel.selectedProfile) {
@@ -85,6 +154,23 @@ struct DashboardView: View {
                 }
             }
             .disabled(viewModel.state.isActive)
+
+            Picker("Guest RAM", selection: $viewModel.configuration.guestMemoryMiB) {
+                ForEach(IPhone13Hardware.guestMemoryPresetsMiB, id: \.self) { size in
+                    Text("\(size) MiB").tag(size)
+                }
+            }
+            .disabled(viewModel.state.isActive)
+
+            Picker("CPU Engine", selection: $viewModel.configuration.engineMode) {
+                ForEach(RuntimeEngineMode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
+                }
+            }
+            .disabled(viewModel.state.isActive)
+
+            Toggle("Enable AOT Cache", isOn: $viewModel.configuration.enableAOT)
+                .disabled(viewModel.state.isActive)
 
             Text(viewModel.selectedProfile.summary)
                 .font(.footnote)
@@ -103,7 +189,7 @@ struct DashboardView: View {
             LabeledContent("Host Metal Budget", value: "\(plan.gpuBudgetMiB) MiB")
             if plan.shortOfFloor {
                 Label(
-                    "Configuration approaches iOS Jetsam ceiling; lower RAM or vCPUs.",
+                    "Configuration approaches iOS Jetsam ceiling (\(plan.processLimitMiB) MiB); 1024–1152 MiB is recommended without increased-memory-limit.",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .font(.footnote)
@@ -113,6 +199,30 @@ struct DashboardView: View {
             Text("Memory & GPU Budget")
         } footer: {
             Text("Derived from device Jetsam limit (\(plan.processLimitMiB) MiB) to protect stability on 4 GB RAM.")
+        }
+    }
+
+    private var consoleSection: some View {
+        Section {
+            DisclosureGroup("Serial Console (\(viewModel.consoleLines.count) lines)", isExpanded: $showConsole) {
+                if viewModel.consoleLines.isEmpty {
+                    Text("No guest console output yet.")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(viewModel.consoleLines.suffix(80).enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .font(.caption2.monospaced())
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 220)
+                }
+            }
         }
     }
 }
