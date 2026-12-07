@@ -30,6 +30,8 @@ jobs:
     name: Build iOS App & Unsigned IPA
     needs: core-checks
     runs-on: macos-26
+    env:
+      HAS_SIGNING_SECRETS: ${{ secrets.BUILD_CERTIFICATE_BASE64 != '' && secrets.BUILD_PROVISION_PROFILE_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -82,7 +84,7 @@ jobs:
           if-no-files-found: error
 
       - name: Build & Export Signed IPA (Optional when Secrets Configured)
-        if: ${{ secrets.BUILD_CERTIFICATE_BASE64 != '' && secrets.BUILD_PROVISION_PROFILE_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
+        if: env.HAS_SIGNING_SECRETS == 'true'
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
@@ -123,7 +125,7 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/ExportOptions.plist"
 
       - name: Upload Signed IPA Artifact
-        if: ${{ secrets.BUILD_CERTIFICATE_BASE64 != '' && secrets.BUILD_PROVISION_PROFILE_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
+        if: env.HAS_SIGNING_SECRETS == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: FoxVM-signed-ipa
