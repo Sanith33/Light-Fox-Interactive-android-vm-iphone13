@@ -1,0 +1,5 @@
+// Copy this file to Signing.local.xcconfig (git-ignored) for local paid/personal Xcode signing.
+// Never commit your real Apple Team ID or signing identities.
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = com.lightfoxinteractive.androidvm
+CODE_SIGN_STYLE = Automatic

@@ -1,0 +1,68 @@
+name: FoxVM
+options:
+  bundleIdPrefix: com.lightfoxinteractive
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+packages:
+  FoxCore:
+    path: ../Packages/FoxCore
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    PRODUCT_BUNDLE_IDENTIFIER: com.lightfoxinteractive.androidvm
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: ""
+    PROVISIONING_PROFILE_SPECIFIER: ""
+
+targets:
+  FoxVM:
+    type: application
+    platform: iOS
+    sources:
+      - path: FoxVM/Sources
+    info:
+      path: FoxVM/Config/Info.plist
+    entitlements:
+      path: FoxVM/Config/FoxVM.entitlements
+    dependencies:
+      - package: FoxCore
+    settings:
+      base:
+        INFOPLIST_FILE: FoxVM/Config/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FoxVM/Config/FoxVM.entitlements
+        ENABLE_BITCODE: NO
+        SWIFT_STRICT_CONCURRENCY: complete
+
+  FoxVMTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: FoxVMTests
+    dependencies:
+      - target: FoxVM
+      - package: FoxCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_STRICT_CONCURRENCY: complete
+
+schemes:
+  FoxVM:
+    build:
+      targets:
+        FoxVM: all
+        FoxVMTests: [test]
+    test:
+      config: Debug
+      targets:
+        - FoxVMTests
+    archive:
+      config: Release

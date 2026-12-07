@@ -1,0 +1,43 @@
+# Build & IDE artifacts
+.build/
+.swiftpm/
+build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+!App/FoxVM.xcodeproj
+xcuserdata/
+*.ipa
+*.xcarchive
+*.dSYM
+
+# Signing, certificates & secrets (NEVER commit)
+*.p12
+*.cer
+*.pem
+*.mobileprovision
+*.key
+Signing.local.xcconfig
+*.local.xcconfig
+.env
+.env.*
+
+# Guest images, disks & runtime data
+*.img
+*.erofs
+*.apk
+*.apks
+*.xapk
+*.apkm
+*.obb
+*.kern/
+guest/
+
+# OS & Editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+__pycache__/
+*.pyc
+.pytest_cache/
