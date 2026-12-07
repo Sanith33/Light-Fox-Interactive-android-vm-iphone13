@@ -28,8 +28,8 @@ enum HostDiagnosticsReader {
         let supportsApple8 = device?.supportsFamily(.apple8) ?? false
         let supportsBC = device?.supportsBCTextureCompression ?? false
         let supportsMetal4: Bool
-        if #available(iOS 26.0, *) {
-            supportsMetal4 = device?.supportsFamily(.metal4) ?? false
+        if #available(iOS 26.0, *), let device {
+            supportsMetal4 = device.responds(to: NSSelectorFromString("makeMTL4CommandQueue"))
         } else {
             supportsMetal4 = false
         }
