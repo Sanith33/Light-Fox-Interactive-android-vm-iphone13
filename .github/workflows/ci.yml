@@ -50,15 +50,21 @@ jobs:
 
       - name: Run FoxVM iOS Simulator Tests
         run: |
+          set -o pipefail
           SIM_ID=$(xcrun simctl list devices available iPhone -j | python3 -c "import json, sys; data=json.load(sys.stdin)['devices']; ios=[(r, d['udid']) for r, ds in data.items() if 'SimRuntime.iOS-' in r for d in ds if d.get('isAvailable') and 'iPhone' in d.get('name','')]; ios26=[u for r, u in ios if 'iOS-26' in r]; print((ios26 or [u for _, u in sorted(ios, reverse=True)])[0])")
           echo "Using Simulator UDID: $SIM_ID"
-          xcodebuild test \
+          if ! xcodebuild test \
             -project App/FoxVM.xcodeproj \
             -scheme FoxVM \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGN_ENTITLEMENTS="" \
-            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGNING_REQUIRED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild-test.log"; then
+            grep -E "error:|fatal error:|\*\* TEST FAILED \*\*" "$RUNNER_TEMP/xcodebuild-test.log" | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: Archive Unsigned Release Build
         run: |

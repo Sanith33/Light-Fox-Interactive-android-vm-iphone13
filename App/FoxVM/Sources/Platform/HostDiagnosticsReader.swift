@@ -5,7 +5,6 @@ import FoxCore
 import Foundation
 import Metal
 import UIKit
-import os
 
 /// Reads authentic host hardware, Jetsam memory headroom, Metal 4 support, and
 /// thermal state from the running iPhone / Simulator.
@@ -14,8 +13,15 @@ enum HostDiagnosticsReader {
     static func capture() -> HostCapabilitiesReport {
         let processInfo = ProcessInfo.processInfo
         let physicalMiB = processInfo.physicalMemory / (1024 * 1024)
-        let headroomMiB = UInt64(os_proc_available_memory()) / (1024 * 1024)
-        let jetsamMiB = readJetsamLimitMiB(fallbackHeadroomMiB: headroomMiB)
+        let vmStats = readTaskVMStats()
+        let headroomMiB = (vmStats?.limitRemainingBytes ?? 0) / (1024 * 1024)
+        let jetsamMiB: UInt64 = if let vmStats {
+            vmStats.limitRemainingBytes > 0
+                ? (vmStats.footprintBytes + vmStats.limitRemainingBytes) / (1024 * 1024)
+                : vmStats.footprintBytes / (1024 * 1024)
+        } else {
+            0
+        }
 
         let device = MTLCreateSystemDefaultDevice()
         let metalName = device?.name ?? "Unavailable"
@@ -52,7 +58,7 @@ enum HostDiagnosticsReader {
         }
     }
 
-    private static func readJetsamLimitMiB(fallbackHeadroomMiB: UInt64) -> UInt64 {
+    private static func readTaskVMStats() -> (footprintBytes: UInt64, limitRemainingBytes: UInt64)? {
         let vmInfoCount = mach_msg_type_number_t(
             MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
         )
@@ -60,17 +66,13 @@ enum HostDiagnosticsReader {
         var count = vmInfoCount
         let kr = withUnsafeMutablePointer(to: &info) { ptr in
             ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), intPtr, &count)
+                task_info(ProcessTaskPort.current, task_flavor_t(TASK_VM_INFO), intPtr, &count)
             }
         }
         guard kr == KERN_SUCCESS, count >= vmInfoCount else {
-            return fallbackHeadroomMiB
+            return nil
         }
-        let footprint = info.phys_footprint
-        if info.limit_bytes_remaining > 0 {
-            return (footprint + info.limit_bytes_remaining) / (1024 * 1024)
-        }
-        return (footprint / (1024 * 1024)) + fallbackHeadroomMiB
+        return (UInt64(info.phys_footprint), UInt64(info.limit_bytes_remaining))
     }
 
     private static func hardwareModelIdentifier() -> String {
