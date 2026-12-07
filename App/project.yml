@@ -28,14 +28,11 @@ targets:
     platform: iOS
     sources:
       - path: FoxVM/Sources
-    info:
-      path: FoxVM/Config/Info.plist
-    entitlements:
-      path: FoxVM/Config/FoxVM.entitlements
     dependencies:
       - package: FoxCore
     settings:
       base:
+        GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: FoxVM/Config/Info.plist
         CODE_SIGN_ENTITLEMENTS: FoxVM/Config/FoxVM.entitlements
         ENABLE_BITCODE: NO

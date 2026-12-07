@@ -29,7 +29,7 @@ enum HostDiagnosticsReader {
         let supportsBC = device?.supportsBCTextureCompression ?? false
         let supportsMetal4: Bool
         if #available(iOS 26.0, *), let device {
-            supportsMetal4 = device.responds(to: NSSelectorFromString("makeMTL4CommandQueue"))
+            supportsMetal4 = device.responds(to: NSSelectorFromString("newMTL4CommandQueue"))
         } else {
             supportsMetal4 = false
         }
