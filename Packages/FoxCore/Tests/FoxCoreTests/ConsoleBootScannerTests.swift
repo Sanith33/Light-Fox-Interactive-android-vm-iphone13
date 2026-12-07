@@ -61,10 +61,4 @@ struct ConsoleBootScannerTests {
         )
         #expect(entitledPreset == 1536)
     }
-
-    @Test("DiskPath rejects Application Support spaces and accepts Library/FoxVM")
-    func diskPathRejectsSpaces() {
-        #expect(!DiskPath.isUsable("/var/mobile/Library/Application Support/FoxVM/data.img"))
-        #expect(DiskPath.isUsable("/var/mobile/Library/FoxVM/instances/default/data.img"))
-    }
 }

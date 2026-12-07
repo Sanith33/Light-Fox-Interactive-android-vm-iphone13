@@ -44,7 +44,7 @@ final class KernariumVMRuntime: VMRuntimeControlling {
     private(set) var lastExitCode: Int32?
 
     let isNativeRuntimeAvailable: Bool
-    let metalView: MTKView
+    let metalView: FoxGuestMetalView
 
     private var scanner = ConsoleBootScanner()
     private var lastConfiguration: BootConfiguration?
@@ -57,11 +57,7 @@ final class KernariumVMRuntime: VMRuntimeControlling {
 
     init() {
         let device = MTLCreateSystemDefaultDevice()
-        let view = MTKView(frame: CGRect(x: 0, y: 0, width: 1170, height: 2532), device: device)
-        view.colorPixelFormat = .bgra8Unorm
-        view.framebufferOnly = true
-        view.isPaused = true
-        view.enableSetNeedsDisplay = false
+        let view = FoxGuestMetalView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), device: device)
         self.metalView = view
 
         let bundled = FoxRuntimeBridge.isNativeFrameworkBundled()
@@ -147,20 +143,39 @@ final class KernariumVMRuntime: VMRuntimeControlling {
 
     func quiesceForBackground() async {
         guard state == .running || state == .booting else { return }
-        _ = FoxRuntimeBridge.setGPUHold(1)
+        metalView.cancelTrackedTouches()
+        _ = FoxRuntimeBridge.holdGPUWhenIdleQuietMs(80, limitMs: 1200)
+        _ = FoxRuntimeBridge.setBackgroundThrottle(true)
         _ = FoxRuntimeBridge.quiesceResident()
+        _ = FoxRuntimeBridge.syncGuest()
         state = .hibernated
-        statusMessage = "Quiesced guest & held GPU for background"
+        statusMessage = "Quiesced guest & gated GPU for background"
     }
 
     func resumeFromBackground() async {
         guard state == .hibernated else { return }
         FoxRuntimeBridge.resume()
+        _ = FoxRuntimeBridge.setBackgroundThrottle(false)
         _ = FoxRuntimeBridge.setGPUHold(0)
         state = bootMilestone == .ready ? .running : .booting
         statusMessage = bootMilestone == .ready
-            ? "Android guest active (sys.boot_completed)"
+            ? "LineageOS 24 active (sys.boot_completed=1)"
             : "Resumed Android boot (\(bootMilestone.label))"
+    }
+
+    func sendKey(_ key: AndroidHardwareKey) {
+        guard state.isActive else { return }
+        FoxRuntimeBridge.sendKeyCode(key.rawValue, pressed: true)
+        FoxRuntimeBridge.sendKeyCode(key.rawValue, pressed: false)
+    }
+
+    func holdPowerKey(seconds: Double = 0.8) {
+        guard state.isActive else { return }
+        FoxRuntimeBridge.sendKeyCode(AndroidHardwareKey.power.rawValue, pressed: true)
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            FoxRuntimeBridge.sendKeyCode(AndroidHardwareKey.power.rawValue, pressed: false)
+        }
     }
 
     func updateThermalLimit(enabled: Bool) {
@@ -173,9 +188,9 @@ final class KernariumVMRuntime: VMRuntimeControlling {
         dataDiskPath: String
     ) -> FoxRuntimeBootConfig {
         let bounds = metalView.bounds.size
-        let scale = metalView.window?.screen.scale ?? max(1.0, metalView.contentScaleFactor)
-        let pixelWidth = max(720, UInt32((bounds.width > 0 ? bounds.width : 390) * scale))
-        let pixelHeight = max(1280, UInt32((bounds.height > 0 ? bounds.height : 844) * scale))
+        let scale = metalView.window?.screen.nativeScale ?? max(1.0, metalView.contentScaleFactor)
+        let pixelWidth = max(720, min(4095, UInt32((bounds.width > 0 ? bounds.width : 390) * scale)))
+        let pixelHeight = max(1280, min(4095, UInt32((bounds.height > 0 ? bounds.height : 844) * scale)))
 
         let config = FoxRuntimeBootConfig()
         config.width = pixelWidth
@@ -254,11 +269,7 @@ final class KernariumVMRuntime: VMRuntimeControlling {
             statusMessage = "Stopped cleanly"
         } else {
             state = .failed
-            if let diagnostic = consoleLines.last(where: { $0.contains("Kernarium:") }) {
-                statusMessage = "\(diagnostic) (exit \(code))"
-            } else {
-                statusMessage = "Runtime stopped with exit code \(code)"
-            }
+            statusMessage = "Runtime stopped with exit code \(code)"
         }
     }
 

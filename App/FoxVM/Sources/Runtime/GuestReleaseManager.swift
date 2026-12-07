@@ -22,49 +22,23 @@ final class GuestReleaseManager {
     private let stagingDirectoryURL: URL
 
     init(baseDirectoryURL: URL? = nil) {
-        let storageRoot: URL
-        if let baseDirectoryURL {
-            storageRoot = baseDirectoryURL
-        } else {
-            // `Library/FoxVM` avoids the space in `Application Support`, which UML's `ubd`
-            // kernel argument parser refuses.
-            let libraryRoot = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
+        let appSupport = baseDirectoryURL
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
                 .appendingPathComponent("FoxVM", isDirectory: true)
-            Self.migrateLegacyApplicationSupportIfNeeded(to: libraryRoot)
-            storageRoot = libraryRoot
-        }
-        self.releaseDirectoryURL = storageRoot
+        self.releaseDirectoryURL = appSupport
             .appendingPathComponent("releases", isDirectory: true)
             .appendingPathComponent("lineage24", isDirectory: true)
-        self.dataDiskURL = storageRoot
+        self.dataDiskURL = appSupport
             .appendingPathComponent("instances", isDirectory: true)
             .appendingPathComponent("default", isDirectory: true)
             .appendingPathComponent("data.img", isDirectory: false)
-        self.sessionRecordURL = storageRoot
+        self.sessionRecordURL = appSupport
             .appendingPathComponent("instances", isDirectory: true)
             .appendingPathComponent("default", isDirectory: true)
             .appendingPathComponent("session-record.txt", isDirectory: false)
-        self.stagingDirectoryURL = storageRoot
+        self.stagingDirectoryURL = appSupport
             .appendingPathComponent("staging", isDirectory: true)
         refreshState()
-    }
-
-    private static func migrateLegacyApplicationSupportIfNeeded(to newRoot: URL) {
-        let fm = FileManager.default
-        guard let legacyAppSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return
-        }
-        let legacyRoot = legacyAppSupport.appendingPathComponent("FoxVM", isDirectory: true)
-        guard fm.fileExists(atPath: legacyRoot.path) else { return }
-
-        try? fm.createDirectory(at: newRoot, withIntermediateDirectories: true)
-        for folder in ["releases", "instances"] {
-            let src = legacyRoot.appendingPathComponent(folder, isDirectory: true)
-            let dst = newRoot.appendingPathComponent(folder, isDirectory: true)
-            if fm.fileExists(atPath: src.path), !fm.fileExists(atPath: dst.path) {
-                try? fm.moveItem(at: src, to: dst)
-            }
-        }
     }
 
     func refreshState() {

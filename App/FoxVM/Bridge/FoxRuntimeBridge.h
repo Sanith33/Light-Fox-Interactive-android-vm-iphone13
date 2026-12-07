@@ -29,6 +29,7 @@ typedef void (^FoxRuntimeExitBlock)(int32_t exitCode);
 @property (nonatomic, copy) NSString *dataDiskPath;
 @property (nonatomic, copy, nullable) NSString *sessionRecordPath;
 @property (nonatomic, copy, nullable) NSString *timeZoneIdentifier;
+@property (nonatomic, copy, nullable) NSString *androidDisplayEdges;
 @end
 
 @interface FoxRuntimeStatisticsSnapshot : NSObject
@@ -62,6 +63,13 @@ typedef void (^FoxRuntimeExitBlock)(int32_t exitCode);
 + (int32_t)quiesceResident;
 + (void)resume;
 + (int32_t)setGPUHold:(int32_t)held;
++ (int32_t)holdGPUWhenIdleQuietMs:(uint32_t)quietMs limitMs:(uint32_t)limitMs;
++ (int32_t)setBackgroundThrottle:(BOOL)enabled;
++ (int32_t)setPageCacheTrimming:(BOOL)enabled;
++ (int32_t)setAndroidDisplayEdges:(nullable NSString *)edges;
++ (void)sendTouchSlot:(uint32_t)slot x:(uint32_t)x y:(uint32_t)y pressed:(BOOL)pressed;
++ (void)cancelTouchSlot:(uint32_t)slot;
++ (void)sendKeyCode:(uint16_t)code pressed:(BOOL)pressed;
 + (nullable FoxRuntimeStatisticsSnapshot *)readStatistics;
 
 @end

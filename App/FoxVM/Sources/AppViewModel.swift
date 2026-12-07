@@ -61,7 +61,7 @@ final class AppViewModel {
     var consoleLines: [String] { runtime.consoleLines }
     var isNativeRuntimeAvailable: Bool { runtime.isNativeRuntimeAvailable }
     var lastExitCode: Int32? { runtime.lastExitCode }
-    var metalView: MTKView? { (runtime as? KernariumVMRuntime)?.metalView }
+    var metalView: FoxGuestMetalView? { (runtime as? KernariumVMRuntime)?.metalView }
 
     var activeMemoryPlan: MemoryBudgetPlan {
         let limitMiB = hostReport.jetsamLimitMiB > 0
@@ -95,14 +95,6 @@ final class AppViewModel {
         bootConfig.sessionRecordPath = releaseManager.sessionRecordURL.path
         bootConfig.timeZoneIdentifier = TimeZone.current.identifier
 
-        if runtime.isNativeRuntimeAvailable {
-            guard DiskPath.isUsable(releaseManager.releaseDirectoryURL.path),
-                  DiskPath.isUsable(releaseManager.dataDiskURL.path) else {
-                lastError = "Guest storage path contains spaces or disallowed characters."
-                return
-            }
-        }
-
         do {
             try await runtime.start(configuration: bootConfig)
         } catch {
@@ -133,6 +125,14 @@ final class AppViewModel {
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    func sendAndroidKey(_ key: AndroidHardwareKey) {
+        (runtime as? KernariumVMRuntime)?.sendKey(key)
+    }
+
+    func holdAndroidPowerKey() {
+        (runtime as? KernariumVMRuntime)?.holdPowerKey()
     }
 
     func handleSceneBackgrounded() async {

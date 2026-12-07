@@ -4,17 +4,18 @@ import FoxCore
 import SwiftUI
 
 /// Primary control dashboard for starting, stopping, restarting, tuning, and
-/// observing the iPhone 13 Android virtual machine.
+/// interacting with the iPhone 13 Android virtual machine.
 struct DashboardView: View {
     @Bindable var viewModel: AppViewModel
     @State private var showFullScreenDisplay = false
     @State private var showConsole = true
+    @State private var autoOpenedThisBoot = false
 
     var body: some View {
         NavigationStack {
             List {
                 statusSection
-                if let metalView = viewModel.metalView, viewModel.state.isActive {
+                if let metalView = viewModel.metalView, viewModel.state.isActive, !showFullScreenDisplay {
                     displaySection(metalView: metalView)
                 }
                 controlsSection
@@ -24,28 +25,108 @@ struct DashboardView: View {
                 consoleSection
             }
             .navigationTitle("Light Fox VM")
+            .onChange(of: viewModel.bootMilestone) { _, newMilestone in
+                if newMilestone >= .screenStarting,
+                   viewModel.state.isActive,
+                   viewModel.metalView != nil,
+                   !autoOpenedThisBoot {
+                    autoOpenedThisBoot = true
+                    showFullScreenDisplay = true
+                }
+            }
+            .onChange(of: viewModel.state) { _, newState in
+                if !newState.isActive {
+                    autoOpenedThisBoot = false
+                    showFullScreenDisplay = false
+                }
+            }
             .fullScreenCover(isPresented: $showFullScreenDisplay) {
                 if let metalView = viewModel.metalView {
-                    ZStack(alignment: .topTrailing) {
-                        GuestMetalSurfaceView(metalView: metalView)
-                            .ignoresSafeArea()
-                        HStack(spacing: 8) {
-                            Text(viewModel.state.label)
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(.ultraThinMaterial, in: Capsule())
-                            Button {
-                                showFullScreenDisplay = false
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.title2)
-                                    .symbolRenderingMode(.hierarchical)
-                            }
-                        }
-                        .padding()
+                    fullScreenAndroidView(metalView: metalView)
+                }
+            }
+        }
+    }
+
+    private func fullScreenAndroidView(metalView: FoxGuestMetalView) -> some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            GuestMetalSurfaceView(metalView: metalView)
+                .ignoresSafeArea()
+
+            VStack {
+                HStack(spacing: 8) {
+                    Text(viewModel.state.label)
+                        .font(.caption.weight(.semibold))
+                    if viewModel.telemetry.framesPerSecond > 0 {
+                        Text("\(viewModel.telemetry.framesPerSecond) fps")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        showFullScreenDisplay = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title2)
+                            .symbolRenderingMode(.hierarchical)
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+
+                Spacer()
+
+                HStack(spacing: 18) {
+                    Button {
+                        viewModel.sendAndroidKey(.back)
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityLabel("Android Back")
+
+                    Button {
+                        viewModel.sendAndroidKey(.home)
+                    } label: {
+                        Image(systemName: "circle")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityLabel("Android Home")
+
+                    Button {
+                        viewModel.sendAndroidKey(.volumeDown)
+                    } label: {
+                        Image(systemName: "speaker.wave.1")
+                    }
+                    .accessibilityLabel("Volume Down")
+
+                    Button {
+                        viewModel.sendAndroidKey(.volumeUp)
+                    } label: {
+                        Image(systemName: "speaker.wave.3")
+                    }
+                    .accessibilityLabel("Volume Up")
+
+                    Button {
+                        viewModel.sendAndroidKey(.power)
+                    } label: {
+                        Image(systemName: "power")
+                    }
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+                            viewModel.holdAndroidPowerKey()
+                        }
+                    )
+                    .accessibilityLabel("Android Power")
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.bottom, 10)
             }
         }
     }
@@ -84,18 +165,16 @@ struct DashboardView: View {
         }
     }
 
-    private func displaySection(metalView: some Any) -> some View {
-        Section("Guest Display (Metal)") {
-            if let view = viewModel.metalView {
-                GuestMetalSurfaceView(metalView: view)
-                    .frame(height: 260)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                Button {
-                    showFullScreenDisplay = true
-                } label: {
-                    Label("Expand Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
-                }
+    private func displaySection(metalView: FoxGuestMetalView) -> some View {
+        Section("Guest Display (Metal 4 / Touch)") {
+            GuestMetalSurfaceView(metalView: metalView)
+                .frame(height: 280)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+            Button {
+                showFullScreenDisplay = true
+            } label: {
+                Label("Open Android Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
             }
         }
     }
@@ -189,7 +268,7 @@ struct DashboardView: View {
             LabeledContent("Host Metal Budget", value: "\(plan.gpuBudgetMiB) MiB")
             if plan.shortOfFloor {
                 Label(
-                    "Configuration approaches iOS Jetsam ceiling (\(plan.processLimitMiB) MiB); 1024–1152 MiB is recommended without increased-memory-limit.",
+                    "Configuration approaches iOS Jetsam ceiling (\(plan.processLimitMiB) MiB); 896 MiB is recommended without increased-memory-limit.",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .font(.footnote)
