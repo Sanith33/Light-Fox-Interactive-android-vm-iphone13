@@ -122,7 +122,7 @@ final class KernariumVMRuntime: VMRuntimeControlling {
 
         startTelemetryLoop(allocatedMemoryMiB: UInt64(configuration.guestMemoryMiB))
 
-        FoxRuntimeBridge.startAndroidAsync(with: view, config: bootConfig) { [weak self] exitCode in
+        FoxRuntimeBridge.startAndroidAsync(withMetalView: view, config: bootConfig) { [weak self] exitCode in
             Task { @MainActor [weak self] in
                 self?.handleRuntimeExited(code: exitCode)
             }
