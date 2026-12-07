@@ -47,7 +47,13 @@ struct ConsoleBootScannerTests {
             forJetsamLimitMiB: 2098,
             vcpuCount: 4
         )
-        #expect(sideloadPreset <= 1280)
+        let sideloadPlan = MemoryBudgetCalculator.plan(
+            processLimitMiB: 2098,
+            guestMemoryMiB: sideloadPreset,
+            vcpuCount: 4
+        )
+        #expect(sideloadPreset == 896)
+        #expect(!sideloadPlan.shortOfFloor)
 
         let entitledPreset = IPhone13Hardware.recommendedGuestMemoryMiB(
             forJetsamLimitMiB: 2867,

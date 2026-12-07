@@ -66,7 +66,7 @@ final class FoxVMTests: XCTestCase {
         let releaseManager = GuestReleaseManager(baseDirectoryURL: tempBase)
         let vm = AppViewModel(runtime: runtime, hostReport: sideloadHost, releaseManager: releaseManager)
 
-        XCTAssertLessThanOrEqual(vm.configuration.guestMemoryMiB, 1280)
+        XCTAssertEqual(vm.configuration.guestMemoryMiB, 896)
         XCTAssertFalse(vm.activeMemoryPlan.shortOfFloor)
 
         try? FileManager.default.removeItem(at: tempBase)

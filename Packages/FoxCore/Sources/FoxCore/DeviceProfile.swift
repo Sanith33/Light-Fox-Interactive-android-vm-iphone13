@@ -21,7 +21,7 @@ public enum IPhone13Hardware {
     public static let defaultGuestMemoryMiB: UInt32 = 1536
 
     /// Selectable guest RAM presets (in MiB), from free-sideloaded safe sizes up to 1.5 GiB.
-    public static let guestMemoryPresetsMiB: [UInt32] = [1024, 1152, 1280, 1536]
+    public static let guestMemoryPresetsMiB: [UInt32] = [768, 896, 1024, 1152, 1280, 1536]
 
     /// Picks the largest preset that avoids GPU floor starvation under the measured Jetsam limit.
     public static func recommendedGuestMemoryMiB(forJetsamLimitMiB limitMiB: UInt64, vcpuCount: Int) -> UInt32 {
