@@ -27,10 +27,10 @@ final class AppViewModel {
 
     init(
         runtime: VMRuntimeControlling = MockVMRuntime(),
-        hostReport: HostCapabilitiesReport = HostDiagnosticsReader.capture()
+        hostReport: HostCapabilitiesReport? = nil
     ) {
         self.runtime = runtime
-        self.hostReport = hostReport
+        self.hostReport = hostReport ?? HostDiagnosticsReader.capture()
     }
 
     var state: VMLifecycleState { runtime.state }

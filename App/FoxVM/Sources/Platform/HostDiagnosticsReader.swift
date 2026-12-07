@@ -10,6 +10,7 @@ import os
 /// Reads authentic host hardware, Jetsam memory headroom, Metal 4 support, and
 /// thermal state from the running iPhone / Simulator.
 enum HostDiagnosticsReader {
+    @MainActor
     static func capture() -> HostCapabilitiesReport {
         let processInfo = ProcessInfo.processInfo
         let physicalMiB = processInfo.physicalMemory / (1024 * 1024)
