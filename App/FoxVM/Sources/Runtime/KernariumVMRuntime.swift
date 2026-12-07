@@ -144,7 +144,7 @@ final class KernariumVMRuntime: VMRuntimeControlling {
     func quiesceForBackground() async {
         guard state == .running || state == .booting else { return }
         metalView.cancelTrackedTouches()
-        _ = FoxRuntimeBridge.holdGPUWhenIdleQuietMs(80, limitMs: 1200)
+        _ = FoxRuntimeBridge.holdGPU(whenIdleQuietMs: 80, limitMs: 1200)
         _ = FoxRuntimeBridge.setBackgroundThrottle(true)
         _ = FoxRuntimeBridge.quiesceResident()
         _ = FoxRuntimeBridge.syncGuest()
