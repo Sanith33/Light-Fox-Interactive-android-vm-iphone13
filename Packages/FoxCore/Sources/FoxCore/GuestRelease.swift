@@ -67,6 +67,19 @@ public struct GuestReleaseDescriptor: Equatable, Sendable {
     )
 }
 
+/// Validates host paths against User-Mode Linux `ubd<n>=` kernel argument rules
+/// (no whitespace, comma, colon, or double quote).
+public enum DiskPath {
+    private static let forbiddenUTF8Bytes: Set<UInt8> = [
+        0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0xa0, 0x22, 0x2c, 0x3a,
+    ]
+
+    public static func isUsable(_ path: String) -> Bool {
+        guard !path.isEmpty else { return false }
+        return !path.utf8.contains { forbiddenUTF8Bytes.contains($0) }
+    }
+}
+
 /// Installation and readiness state of the staged LineageOS 24 guest files.
 public enum GuestBundleState: Equatable, Sendable {
     case notInstalled
