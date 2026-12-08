@@ -10,6 +10,7 @@ struct DashboardView: View {
     @State private var showFullScreenDisplay = false
     @State private var showConsole = true
     @State private var autoOpenedThisBoot = false
+    @State private var showFloatingControls = false
 
     var body: some View {
         NavigationStack {
@@ -49,84 +50,101 @@ struct DashboardView: View {
     }
 
     private func fullScreenAndroidView(metalView: FoxGuestMetalView) -> some View {
-        ZStack {
+        ZStack(alignment: .trailing) {
             Color.black.ignoresSafeArea()
             GuestMetalSurfaceView(metalView: metalView)
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container, edges: .bottom)
 
-            VStack {
-                HStack(spacing: 8) {
-                    Text(viewModel.state.label)
-                        .font(.caption.weight(.semibold))
-                    if viewModel.telemetry.framesPerSecond > 0 {
-                        Text("\(viewModel.telemetry.framesPerSecond) fps")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button {
-                        showFullScreenDisplay = false
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title2)
-                            .symbolRenderingMode(.hierarchical)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-
-                Spacer()
-
-                HStack(spacing: 18) {
-                    Button {
-                        viewModel.sendAndroidKey(.back)
-                    } label: {
-                        Image(systemName: "chevron.backward")
-                            .font(.body.weight(.semibold))
-                    }
-                    .accessibilityLabel("Android Back")
-
-                    Button {
-                        viewModel.sendAndroidKey(.home)
-                    } label: {
-                        Image(systemName: "circle")
-                            .font(.body.weight(.semibold))
-                    }
-                    .accessibilityLabel("Android Home")
-
-                    Button {
-                        viewModel.sendAndroidKey(.volumeDown)
-                    } label: {
-                        Image(systemName: "speaker.wave.1")
-                    }
-                    .accessibilityLabel("Volume Down")
-
-                    Button {
-                        viewModel.sendAndroidKey(.volumeUp)
-                    } label: {
-                        Image(systemName: "speaker.wave.3")
-                    }
-                    .accessibilityLabel("Volume Up")
-
-                    Button {
-                        viewModel.sendAndroidKey(.power)
-                    } label: {
-                        Image(systemName: "power")
-                    }
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.6).onEnded { _ in
-                            viewModel.holdAndroidPowerKey()
+            if showFloatingControls {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        withAnimation(.spring(duration: 0.25)) {
+                            showFloatingControls = false
                         }
-                    )
-                    .accessibilityLabel("Android Power")
+                    }
+
+                VStack(alignment: .trailing, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Text(viewModel.state.label)
+                            .font(.caption.weight(.semibold))
+                        if viewModel.telemetry.framesPerSecond > 0 {
+                            Text("\(viewModel.telemetry.framesPerSecond) fps")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Button {
+                            showFloatingControls = false
+                            showFullScreenDisplay = false
+                        } label: {
+                            Label("Dashboard", systemImage: "rectangle.compress.vertical")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+
+                    HStack(spacing: 16) {
+                        Button {
+                            viewModel.sendAndroidKey(.back)
+                        } label: {
+                            Image(systemName: "chevron.backward")
+                        }
+                        .accessibilityLabel("Android Back")
+
+                        Button {
+                            viewModel.sendAndroidKey(.home)
+                        } label: {
+                            Image(systemName: "circle")
+                        }
+                        .accessibilityLabel("Android Home")
+
+                        Button {
+                            viewModel.sendAndroidKey(.volumeDown)
+                        } label: {
+                            Image(systemName: "speaker.wave.1")
+                        }
+                        .accessibilityLabel("Volume Down")
+
+                        Button {
+                            viewModel.sendAndroidKey(.volumeUp)
+                        } label: {
+                            Image(systemName: "speaker.wave.3")
+                        }
+                        .accessibilityLabel("Volume Up")
+
+                        Button {
+                            viewModel.sendAndroidKey(.power)
+                        } label: {
+                            Image(systemName: "power")
+                        }
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+                                viewModel.holdAndroidPowerKey()
+                            }
+                        )
+                        .accessibilityLabel("Android Power")
+                    }
+                    .font(.body.weight(.semibold))
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 10)
+                .padding(14)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.trailing, 14)
+            } else {
+                Button {
+                    withAnimation(.spring(duration: 0.25)) {
+                        showFloatingControls = true
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, 7)
+                        .background(.black.opacity(0.45), in: Capsule())
+                }
+                .padding(.trailing, 4)
+                .accessibilityLabel("VM Controls")
             }
         }
     }

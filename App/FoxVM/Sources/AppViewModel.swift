@@ -10,7 +10,7 @@ import Observation
 @MainActor
 @Observable
 final class AppViewModel {
-    var selectedProfile: PerformanceProfile = .ecoSustained {
+    var selectedProfile: PerformanceProfile = .balanced {
         didSet {
             configuration.profile = selectedProfile
             configuration.vcpuCount = selectedProfile.recommendedVcpuCount
@@ -19,7 +19,11 @@ final class AppViewModel {
         }
     }
 
-    var configuration = BootConfiguration()
+    var configuration = BootConfiguration(
+        profile: .balanced,
+        guestMemoryMiB: IPhone13Hardware.defaultGuestMemoryMiB,
+        vcpuCount: PerformanceProfile.balanced.recommendedVcpuCount
+    )
     private(set) var hostReport: HostCapabilitiesReport
     private(set) var lastError: String?
     private(set) var isBusy = false

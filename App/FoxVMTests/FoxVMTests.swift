@@ -27,7 +27,7 @@ final class FoxVMTests: XCTestCase {
 
         XCTAssertEqual(vm.state, .stopped)
         XCTAssertFalse(vm.activeMemoryPlan.shortOfFloor)
-        XCTAssertEqual(vm.activeMemoryPlan.gpuBudgetMiB, 525)
+        XCTAssertEqual(vm.activeMemoryPlan.gpuBudgetMiB, 501)
 
         await vm.startVM()
         XCTAssertEqual(vm.state, .running)
