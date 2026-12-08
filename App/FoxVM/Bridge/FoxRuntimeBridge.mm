@@ -8,6 +8,7 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <mutex>
+#include <unistd.h>
 
 @implementation FoxRuntimeBootConfig
 @end
@@ -20,6 +21,7 @@ namespace {
 std::mutex gSelectionMutex;
 std::atomic<const kernarium_runtime_api *> gSelectedAPI{nullptr};
 bool gSelectionAttempted = false;
+bool gStderrTeeInstalled = false;
 
 struct ConsoleCallbackState final {
   std::mutex mutex;
@@ -49,6 +51,46 @@ void forwardConsoleOutput(void *, const void *buffer, size_t length) {
   dispatch_async(dispatch_get_main_queue(), ^{
     handler(data);
   });
+}
+
+void installStderrTeeOnce() {
+  if (gStderrTeeInstalled) {
+    return;
+  }
+  int originalStderr = dup(STDERR_FILENO);
+  int pipeFds[2] = {-1, -1};
+  if (originalStderr < 0 || pipe(pipeFds) != 0) {
+    if (originalStderr >= 0) {
+      close(originalStderr);
+    }
+    return;
+  }
+  if (dup2(pipeFds[1], STDERR_FILENO) < 0) {
+    close(pipeFds[0]);
+    close(pipeFds[1]);
+    close(originalStderr);
+    return;
+  }
+  close(pipeFds[1]);
+  setvbuf(stderr, nullptr, _IONBF, 0);
+  gStderrTeeInstalled = true;
+
+  int readFd = pipeFds[0];
+  NSThread *reader = [[NSThread alloc] initWithBlock:^{
+    char buf[2048];
+    while (true) {
+      ssize_t count = read(readFd, buf, sizeof(buf));
+      if (count <= 0) {
+        break;
+      }
+      (void)write(originalStderr, buf, static_cast<size_t>(count));
+      forwardConsoleOutput(nullptr, buf, static_cast<size_t>(count));
+    }
+    close(readFd);
+    close(originalStderr);
+  }];
+  reader.name = @"com.lightfoxinteractive.FoxVM.stderr";
+  [reader start];
 }
 
 void forwardRestartEvent(void *, uint32_t eventCode, uint32_t restartCount) {
@@ -141,6 +183,7 @@ NSError *makeBridgeError(NSInteger code, NSString *message) {
     return NO;
   }
   gSelectionAttempted = true;
+  installStderrTeeOnce();
 
   NSURL *frameworkURL = findAndroidRuntimeFramework();
   NSBundle *bundle = frameworkURL ? [NSBundle bundleWithURL:frameworkURL] : nil;

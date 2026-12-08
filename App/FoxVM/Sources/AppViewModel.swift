@@ -95,6 +95,14 @@ final class AppViewModel {
         bootConfig.sessionRecordPath = releaseManager.sessionRecordURL.path
         bootConfig.timeZoneIdentifier = TimeZone.current.identifier
 
+        if runtime.isNativeRuntimeAvailable {
+            guard DiskPath.isUsable(releaseManager.releaseDirectoryURL.path),
+                  DiskPath.isUsable(releaseManager.dataDiskURL.path) else {
+                lastError = "Guest storage path contains spaces or disallowed characters."
+                return
+            }
+        }
+
         do {
             try await runtime.start(configuration: bootConfig)
         } catch {

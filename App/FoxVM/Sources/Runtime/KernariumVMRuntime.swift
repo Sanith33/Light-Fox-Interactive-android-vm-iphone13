@@ -269,7 +269,11 @@ final class KernariumVMRuntime: VMRuntimeControlling {
             statusMessage = "Stopped cleanly"
         } else {
             state = .failed
-            statusMessage = "Runtime stopped with exit code \(code)"
+            if let diagnostic = consoleLines.last(where: { $0.contains("Kernarium:") }) {
+                statusMessage = "\(diagnostic) (exit \(code))"
+            } else {
+                statusMessage = "Runtime stopped with exit code \(code)"
+            }
         }
     }
 
